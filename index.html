@@ -1,0 +1,174 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Multi-Pendulum VR Comparison</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- A-Frame -->
+  <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+
+  <style>
+    body { margin:0; }
+    #hud {
+      position: fixed; left: 12px; bottom: 12px; z-index: 5;
+      font-family: system-ui, sans-serif; font-size: 14px; line-height: 1.35;
+      background: rgba(0,0,0,.65); color: #fff; padding: 10px 12px; border-radius: 10px;
+    }
+    #hud code { background: rgba(255,255,255,.15); padding: 1px 4px; border-radius: 4px; }
+  </style>
+
+  <script>
+    /* Toggle animation when a bob is clicked */
+    AFRAME.registerComponent('click-toggle-swing', {
+      init: function () {
+        const bob = this.el;
+        const pendulumEl = bob.parentNode;
+        const toggle = () => {
+          const anim = pendulumEl.getAttribute('animation__swing') || {};
+          const curr = !!anim.enabled;
+          pendulumEl.setAttribute('animation__swing', 'enabled', !curr);
+          console.log(`${!curr ? 'Started' : 'Stopped'} swing for ${pendulumEl.id}`);
+        };
+        bob.addEventListener('click', toggle);
+      }
+    });
+
+    /* Compute periods, set lengths, set animation durations, update labels */
+    AFRAME.registerComponent('pendulum-manager', {
+      init: function () {
+        const G = 9.81; // m/s^2
+        const lens = { short: 0.8, medium: 1.5, long: 2.2 }; // meters
+
+        const setup = (id, L) => {
+          const rodEl   = document.getElementById(`pendulum-${id}`);
+          const string  = document.getElementById(`string-${id}`);
+          const bob     = document.getElementById(`bob-${id}`);
+          const label   = document.getElementById(`period-display-${id}`);
+          if (!rodEl || !string || !bob || !label) { console.error('Missing parts for', id); return; }
+
+          // T = 2π√(L/g)
+          const T = 2 * Math.PI * Math.sqrt(L / G);
+          const durMs = (T / 2) * 1000;
+
+          // geometry
+          bob.setAttribute('position', `0 ${-L} 0`);
+          string.setAttribute('height', L);
+          string.setAttribute('position', `0 ${-L/2} 0`);
+
+          // animation
+          const base = rodEl.getAttribute('animation__swing') || {};
+          rodEl.setAttribute('animation__swing', {
+            property: base.property || 'rotation',
+            dir: base.dir || 'alternate',
+            from: base.from || '0 0 -30',
+            to:   base.to   || '0 0 30',
+            easing: base.easing || 'easeInOutSine',
+            loop: true,
+            dur: durMs,
+            enabled: true
+          });
+
+          // label
+          label.setAttribute('value',
+            `ID: ${id.charAt(0).toUpperCase()+id.slice(1)}\n`+
+            `L: ${L.toFixed(1)} m\n`+
+            `T: ${T.toFixed(2)} s`
+          );
+        };
+
+        setup('short',  lens.short);
+        setup('medium', lens.medium);
+        setup('long',   lens.long);
+      }
+    });
+  </script>
+</head>
+<body>
+  <div id="hud">
+    <div><b>How to use</b></div>
+    <div>• Desktop: point with mouse and <code>click</code> a bob to start/stop its swing.</div>
+    <div>• VR (Quest): point the laser at a bob and pull the <code>Trigger</code>.</div>
+  </div>
+
+  <a-scene background="color: #ECECEC" renderer="antialias: true" vr-mode-ui="enabled: true">
+    <!-- Player rig -->
+    <a-entity id="rig" position="0 1.6 2" movement-controls>
+      <a-camera look-controls></a-camera>
+
+      <!-- Desktop mouse cursor -->
+      <a-entity cursor="rayOrigin: mouse" raycaster="objects: .clickable; far: 12"></a-entity>
+
+      <!-- VR controllers (laser + cursor so trigger emits 'click') -->
+      <a-entity laser-controls="hand: right"
+                cursor="rayOrigin: entity"
+                raycaster="objects: .clickable; far: 12; showLine: true"></a-entity>
+      <a-entity laser-controls="hand: left"
+                cursor="rayOrigin: entity"
+                raycaster="objects: .clickable; far: 12; showLine: true"></a-entity>
+    </a-entity>
+
+    <!-- === SHARED PIVOT BEAM === -->
+    <a-box id="pivot-beam"
+           position="0 3 -4"
+           width="3.2"
+           height="0.12"
+           depth="0.3"
+           color="#5D4037"
+           shadow="receive: true; cast: false"></a-box>
+
+    <!-- === SHORT (GREEN) === -->
+    <a-entity id="pendulum-short"
+              position="-1 3 -4"
+              rotation="0 0 0"
+              animation__swing="property: rotation; dir: alternate; from: 0 0 -35; to: 0 0 35; dur: 1000; easing: easeInOutSine; loop: true; enabled: false">
+      <a-cylinder position="0 0 0" height="0.08" radius="0.015" color="#222" rotation="90 0 0"></a-cylinder>
+      <a-cylinder id="string-short" position="0 -0.4 0" height="0.8" radius="0.02" color="#333"></a-cylinder>
+      <a-sphere   id="bob-short" class="clickable" position="0 -0.8 0" radius="0.25" color="#4CAF50" shadow="cast: true" click-toggle-swing></a-sphere>
+    </a-entity>
+
+    <!-- === MEDIUM (BLUE) === -->
+    <a-entity id="pendulum-medium"
+              position="0 3 -4"
+              rotation="0 0 0"
+              animation__swing="property: rotation; dir: alternate; from: 0 0 -30; to: 0 0 30; dur: 1000; easing: easeInOutSine; loop: true; enabled: false">
+      <a-cylinder position="0 0 0" height="0.08" radius="0.015" color="#222" rotation="90 0 0"></a-cylinder>
+      <a-cylinder id="string-medium" position="0 -0.75 0" height="1.5" radius="0.02" color="#333"></a-cylinder>
+      <a-sphere   id="bob-medium" class="clickable" position="0 -1.5 0" radius="0.25" color="#2196F3" shadow="cast: true" click-toggle-swing></a-sphere>
+    </a-entity>
+
+    <!-- === LONG (RED) === -->
+    <a-entity id="pendulum-long"
+              position="1 3 -4"
+              rotation="0 0 0"
+              animation__swing="property: rotation; dir: alternate; from: 0 0 -25; to: 0 0 25; dur: 1000; easing: easeInOutSine; loop: true; enabled: false">
+      <a-cylinder position="0 0 0" height="0.08" radius="0.015" color="#222" rotation="90 0 0"></a-cylinder>
+      <a-cylinder id="string-long" position="0 -1.1 0" height="2.2" radius="0.02" color="#333"></a-cylinder>
+      <a-sphere   id="bob-long" class="clickable" position="0 -2.2 0" radius="0.25" color="#F44336" shadow="cast: true" click-toggle-swing></a-sphere>
+    </a-entity>
+
+    <!-- === INFO PANEL (Moved Above Beam) === -->
+    <a-entity id="info-panel" position="0 3.6 -4.01" pendulum-manager>
+      <a-plane width="3.4" height="1.05" color="#222" opacity="0.85"></a-plane>
+      <a-text value="Pendulum Comparison" align="center" width="4" position="0 0.4 0.01"></a-text>
+
+      <a-text id="period-display-short"  value="Loading..." align="center" width="2.5" position="-1.05 -0.1 0.01" color="#4CAF50"></a-text>
+      <a-text id="period-display-medium" value="Loading..." align="center" width="2.5" position="0    -0.1 0.01"  color="#2196F3"></a-text>
+      <a-text id="period-display-long"   value="Loading..." align="center" width="2.5" position="1.05 -0.1 0.01" color="#F44336"></a-text>
+    </a-entity>
+
+    <!-- === FORMULA PANEL === -->
+    <a-entity id="formula-panel" position="0 0.35 -2.5">
+      <a-plane width="3.4" height="0.9" color="#111" opacity="0.9"></a-plane>
+      <a-text value="Key Formula" color="#FFD54F" align="center" width="3.2" position="0 0.28 0.01"></a-text>
+      <a-text value="T = 2π √(l / g)" color="#FFFFFF" align="center" width="3.2" position="0 0.05 0.01"></a-text>
+      <a-text value="T = Time period (seconds)   l = Length (meters)   g ≈ 9.8 m/s² (Earth)" 
+              color="#B0BEC5" align="center" width="3.2" wrap-count="42" position="0 -0.20 0.01"></a-text>
+    </a-entity>
+
+    <!-- Ground & lights -->
+    <a-plane position="0 0 -4" rotation="-90 0 0" width="12" height="12" color="#7BC8A4"></a-plane>
+    <a-light type="directional" position="1 2 1" intensity="0.8" castShadow="true"></a-light>
+    <a-entity light="type: ambient; intensity: 0.25"></a-entity>
+  </a-scene>
+</body>
+</html>
